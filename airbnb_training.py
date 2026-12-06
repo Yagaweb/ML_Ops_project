@@ -1,6 +1,8 @@
 from contextlib import closing
 import os
 from pathlib import Path
+import pickle
+from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
 import boto3
@@ -8,6 +10,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 from catboost import CatBoostRegressor
 from dotenv import dotenv_values
 import pandas as pd
+from sklearn.base import clone
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
 
 
 CSV_DTYPES = {'listing_id': 'string'}
@@ -89,6 +95,19 @@ def split_snapshots(snapshot_dates: pd.Series, duplicate_rows: pd.Series) -> dic
     return masks
 
 
+def split_training_data(listings: pd.DataFrame) -> dict[str, tuple[pd.DataFrame, pd.Series]]:
+    snapshot_dates = pd.to_datetime(listings['snapshot_date'], format='%Y-%m-%d')
+    target = listings['price']
+    if snapshot_dates.isna().any():
+        raise ValueError('Каждой строке нужна дата снимка.')
+    if not pd.api.types.is_numeric_dtype(target) or target.isna().any():
+        raise ValueError('Столбец price должен содержать числовые значения без пропусков.')
+
+    features = listings[NUMERIC_FEATURES + CATEGORICAL_FEATURES]
+    masks = split_snapshots(snapshot_dates, listings.duplicated())
+    return {name: (features.loc[mask], target.loc[mask]) for name, mask in masks.items()}
+
+
 def make_regressor() -> CatBoostRegressor:
     return CatBoostRegressor(
         loss_function='MAE',
@@ -101,3 +120,48 @@ def make_regressor() -> CatBoostRegressor:
         allow_writing_files=False,
         verbose=False,
     )
+
+
+def fit_pipeline(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    X_validation: pd.DataFrame,
+    y_validation: pd.Series,
+) -> Pipeline:
+    categorical_imputer = SimpleImputer(
+        missing_values=pd.NA,
+        strategy='constant',
+        fill_value='__missing__',
+        keep_empty_features=True,
+    )
+    preprocessing = ColumnTransformer(
+        [
+            ('numeric', 'passthrough', NUMERIC_FEATURES),
+            ('categorical', categorical_imputer, CATEGORICAL_FEATURES),
+        ],
+        verbose_feature_names_out=False,
+    ).set_output(transform='pandas')
+    pipeline = Pipeline([
+        ('preprocess', preprocessing),
+        ('model', make_regressor()),
+    ])
+
+    # CatBoost receives eval_set directly, so apply the train-fitted transformation here.
+    validation_preprocessing = clone(preprocessing).fit(X_train)
+    validation_features = validation_preprocessing.transform(X_validation)
+    return pipeline.fit(
+        X_train,
+        y_train,
+        model__eval_set=(validation_features, y_validation),
+        model__use_best_model=True,
+        model__early_stopping_rounds=75,
+    )
+
+
+def save_pipeline(pipeline: Pipeline, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as temporary_dir:
+        temporary_model = Path(temporary_dir) / path.name
+        with temporary_model.open('wb') as file:
+            pickle.dump(pipeline, file, protocol=pickle.HIGHEST_PROTOCOL)
+        temporary_model.replace(path)

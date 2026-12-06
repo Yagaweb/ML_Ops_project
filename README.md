@@ -8,11 +8,11 @@
 
 ## Данные
 
-Подготовленный CSV хранится в Yandex Object Storage по адресу `s3://mlops26-course-bucket/prepared/train.csv`. В проверенном снимке 5 724 строки и 13 столбцов. Чтение идёт напрямую из S3 через `boto3`.
+Подготовленный CSV хранится в Yandex Object Storage по адресу `s3://mlops26-course-bucket/prepared/listings.csv`. В файле 20 151 строка и 13 столбцов. Данные охватывают 8 986 уникальных объявлений за три даты снимка. Чтение идёт напрямую из S3 через `boto3`.
 
 | Поля | Содержание |
 | --- | --- |
-| `listing_id`, `snapshot_date` | Идентификатор объявления и дата снимка. Дата одинакова для всех строк. |
+| `listing_id`, `snapshot_date` | Идентификатор объявления и дата снимка. Одно объявление может встречаться на нескольких датах. |
 | `latitude`, `longitude`, `neighbourhood_cleansed` | Координаты и район объявления. |
 | `accommodates`, `bathrooms`, `bedrooms`, `beds` | Вместимость и характеристики жилья. |
 | `minimum_nights` | Минимальное число ночей. |
@@ -59,7 +59,7 @@ test -f .env || (umask 077; cp .env.example .env)
 Заполните `.env` следующими настройками. В `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY` подставьте идентификатор и секретную часть статического ключа сервисного аккаунта с правом чтения объекта.
 
 ```dotenv
-S3_DATA_URI=s3://mlops26-course-bucket/prepared/train.csv
+S3_DATA_URI=s3://mlops26-course-bucket/prepared/listings.csv
 AWS_ENDPOINT_URL_S3=https://storage.yandexcloud.net
 AWS_DEFAULT_REGION=ru-central1
 AWS_ACCESS_KEY_ID=
@@ -79,7 +79,7 @@ source .env
 set +a
 ```
 
-Проверьте чтение CSV напрямую из S3 в память. Для текущего снимка команда выведет `(5724, 13)`.
+Проверьте чтение CSV напрямую из S3 в память. Для текущей версии файла команда выведет `(20151, 13)`.
 
 ```bash
 python - <<'PY'

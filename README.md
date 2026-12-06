@@ -26,7 +26,10 @@
 ```text
 .
 ├── notebooks/            # Ноутбуки для обучения и проверки пайплайна
-├── airbnb_training.py      # Чтение S3, разбиение снимков и настройки CatBoost
+├── airbnb_training.py      # Чтение S3, разбиение снимков, обучение и сохранение модели
+├── train.py                # Одноразовый запуск обучения и оценки
+├── Dockerfile.train        # Образ пакетного обучения
+├── compose.yaml            # Сервис train и том модели
 ├── requirements.txt      # Зависимости для чтения S3, модели и API
 ├── requirements-dev.txt  # Основные зависимости и JupyterLab
 ├── .python-version        # Версия Python для проекта
@@ -83,15 +86,23 @@ AWS_SECRET_ACCESS_KEY=
 
 Откройте нужный ноутбук в `notebooks/`, выберите ядро **Python 3 (ipykernel)** из `.venv` и выполните **Restart Kernel and Run All Cells**. В VS Code выберите интерпретатор `.venv/bin/python` в меню выбора ядра. Ноутбук сам читает `.env` из корня проекта. Настройки S3, уже заданные в окружении ядра, имеют приоритет.
 
-## Docker и Git
+## Docker Batch
 
-Для контейнеров понадобятся Docker Engine и Docker Compose. На macOS запустите Docker Desktop и проверьте окружение.
+Запустите Docker Engine и Docker Compose. Из корня проекта соберите образ и выполните одноразовое обучение.
 
 ```bash
-docker compose version
-docker run --rm hello-world
+docker compose up --build --exit-code-from train train
+docker compose ps -a train
 ```
 
-После реализации обучения и API команда `docker compose up --build` запустит `train`, который сохранит `model.pkl` в общий том. После успешного завершения обучения Compose запустит `api` с готовой моделью.
+Сервис `train` получает настройки S3 из переменных терминала или локального `.env`, читает CSV напрямую из S3, обучает тот же пайплайн, что и `02_pipeline.ipynb`, и выводит MAE для validation и test. При успешном завершении код выхода равен `0`. Файл `/artifacts/model.pkl` остаётся в именованном томе `model_artifacts`. Последующий сервис `api` будет читать модель из этого тома.
+
+Для запуска того же скрипта в локальном окружении используйте команду из корня проекта.
+
+```bash
+.venv/bin/python train.py --model-path artifacts/model.pkl
+```
+
+## Git
 
 Разрабатывайте части задания в отдельных ветках от актуальной `main`. В GitHub объединяйте их с `main` через Pull Request.

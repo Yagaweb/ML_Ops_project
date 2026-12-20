@@ -83,6 +83,7 @@ MAE приведена в единицах исходной цены. Предо
 | `requirements.txt`, `requirements-dev.txt` | Зависимости сервисов и локальной работы с Jupyter. |
 | `notebooks/01_training.ipynb` | Анализ данных, обучение CatBoost и оценка на отложенных снимках. |
 | `notebooks/02_pipeline.ipynb` | Обучение `Pipeline`, сохранение через `pickle` и проверка совпадения прогнозов после загрузки. |
+| `notebooks/03_mlflow.ipynb` | Два эксперимента CatBoost с учётом параметров, метрик и моделей в MLflow. |
 | `.env.example` | Шаблон настроек S3. |
 
 ## Локальная работа
@@ -97,6 +98,8 @@ python3.11 -m venv .venv
 ```
 
 Откройте [01_training.ipynb](notebooks/01_training.ipynb) или [02_pipeline.ipynb](notebooks/02_pipeline.ipynb), выберите ядро Python из `.venv` и выполните **Restart Kernel and Run All Cells**. Ноутбуки читают настройки из `.env` и запускаются независимо. `02_pipeline.ipynb` создаёт локальный `artifacts/model.pkl`.
+
+Для записи экспериментов выполните все ячейки в [03_mlflow.ipynb](notebooks/03_mlflow.ipynb). SQLite и артефакты запусков хранятся в `artifacts/mlflow/`. В последней ячейке `mlflow.search_runs()` показывает два запуска текущего прогона, отсортированные по MAE на валидации.
 
 Тот же batch-скрипт можно запустить локально или отдельно в Docker.
 

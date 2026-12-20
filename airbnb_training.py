@@ -108,13 +108,13 @@ def split_training_data(listings: pd.DataFrame) -> dict[str, tuple[pd.DataFrame,
     return {name: (features.loc[mask], target.loc[mask]) for name, mask in masks.items()}
 
 
-def make_regressor() -> CatBoostRegressor:
+def make_regressor(*, depth: int = 6) -> CatBoostRegressor:
     return CatBoostRegressor(
         loss_function='MAE',
         eval_metric='MAE',
         iterations=1000,
         learning_rate=0.05,
-        depth=6,
+        depth=depth,
         cat_features=CATEGORICAL_FEATURES,
         random_seed=42,
         allow_writing_files=False,
@@ -127,6 +127,8 @@ def fit_pipeline(
     y_train: pd.Series,
     X_validation: pd.DataFrame,
     y_validation: pd.Series,
+    *,
+    depth: int = 6,
 ) -> Pipeline:
     categorical_imputer = SimpleImputer(
         missing_values=pd.NA,
@@ -143,7 +145,7 @@ def fit_pipeline(
     ).set_output(transform='pandas')
     pipeline = Pipeline([
         ('preprocess', preprocessing),
-        ('model', make_regressor()),
+        ('model', make_regressor(depth=depth)),
     ])
 
     # CatBoost receives eval_set directly, so apply the train-fitted transformation here.
